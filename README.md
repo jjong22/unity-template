@@ -6,7 +6,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `Assets/`, `Packages/`, `ProjectSettings/` | URP Universal 3D 빈 프로젝트 (SampleScene, PC/Mobile 렌더러, Input System) |
+| `Assets/`, `Packages/`, `ProjectSettings/` | URP Universal 3D 빈 프로젝트 (SampleScene, PC/Mobile 렌더러, Input System) + 폴더 구조 |
 | `.gitignore` | `Library/`, `Temp/` 같은 자동 생성물과 IDE 파일 제외 |
 | `.gitattributes` | 텍스트는 LF 고정, Unity YAML은 Smart Merge, 바이너리는 Git LFS |
 | `.editorconfig` | C# 네이밍 규칙(IDE1006). private 필드 `_camelCase` |
@@ -39,6 +39,33 @@ Hub → **Add → Add project from disk** → 클론한 폴더. 처음 열 때 `
 - [x] Version Control = Visible Meta Files, Asset Serialization = Force Text: 템플릿의 `ProjectSettings`에 이미 들어 있다. 누가 바꾸면 PR diff에 `EditorSettings.asset`이 보이니 리뷰 때 확인
 - [ ] **Edit > Preferences > External Tools**에서 IDE 선택 후 **Regenerate project files**: Claude 훅의 `dotnet build`/`dotnet format`이 이 `.csproj`를 쓴다
 - [ ] 이미지·모델을 처음 추가한 PR에서 `git lfs ls-files`로 LFS에 들어갔는지 확인
+
+## 폴더 구조
+
+```
+Assets/
+  _Project/
+    Core/                       Game.Core.asmdef: 기능끼리 공유하는 코드
+    Features/
+      _FeatureTemplate/         새 기능용 틀: Scripts/(asmdef), Prefabs/, Art/
+      <기능>/                   틀을 복사해서 만든다 (예: Player, Inventory)
+    Scenes/
+  _Sandbox/                     개인 실험 (Editor 전용 asmdef → 빌드 제외)
+  ThirdParty/                   외부 에셋 (에셋 스토어, GitHub 패키지 등)
+  Settings/                     URP 설정
+```
+
+**왜 이렇게 나누나**
+- `_` 접두사 폴더는 Project 창 맨 위에 정렬되어, 에셋 스토어 패키지가 `Assets/` 루트에 폴더를 마구 만들어도 우리 것과 섞이지 않는다.
+- 기능마다 asmdef를 두면 코드를 고쳤을 때 그 어셈블리만 다시 컴파일돼 반복 속도가 빨라진다. 또 기능 사이의 의존이 asmdef `references`에 드러나서, 의존이 꼬이면 컴파일 에러로 바로 보인다.
+- `_Sandbox`는 `includePlatforms: ["Editor"]`라 빌드에 들어가지 않는다. `autoReferenced: false`라 `_Project` 코드가 참조하면 컴파일이 실패한다. 실험 코드가 본 코드에 섞이는 걸 구조로 막는 장치다.
+- 에셋 스토어 패키지는 임포트할 때 경로를 고를 수 없는 경우가 많다. 그럴 땐 임포트한 뒤 `ThirdParty/`로 옮긴다. 패키지가 하드코딩된 경로를 쓰면(드묾) 원래 위치에 둔다.
+
+**새 기능 추가**: `_FeatureTemplate` 폴더를 Unity 안에서 복제(Ctrl+D)하고 이름을 바꾼 뒤, asmdef의 파일 이름과 `name`·`rootNamespace`를 `Game.Features.<기능>`으로 바꾼다. Unity 안에서 복제해야 `.meta` GUID가 새로 만들어진다.
+
+**Claude Code 훅 연동**: `ThirdParty/`는 편집 차단·린트 제외, `_Sandbox/`는 린트 위반을 경고만, `_Project/` 코드에 `Game.Sandbox` 참조가 생기면 차단.
+
+빈 폴더는 git이 추적하지 않아서 `.gitkeep`을 넣어 두었다. Unity는 `.`으로 시작하는 파일을 무시한다.
 
 ## 브랜치 전략
 

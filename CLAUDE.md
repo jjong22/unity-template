@@ -10,9 +10,21 @@
 - MCP for Unity가 설치되어 있다. 연결돼 있으면 씬·프리팹·컴포넌트 조작은 `.unity` 텍스트 편집 대신 MCP 도구로 한다
 
 ## 폴더 구조
-- `Assets/_Project/Scripts/` 게임 코드 (asmdef로 Runtime / Editor / Tests 분리)
-- `Assets/_Project/Prefabs/`, `Scenes/`, `Art/`, `Audio/`
-- `Assets/Plugins/`, 서드파티 에셋은 수정하지 말 것
+```
+Assets/
+  _Project/                 우리 게임 코드·에셋 전부
+    Core/                   공용 코드 (Game.Core.asmdef). 기능끼리 공유하는 것만
+    Features/<기능>/        기능 단위 폴더: Scripts/(asmdef), Prefabs/, Art/
+    Features/_FeatureTemplate/  새 기능을 만들 때 복사하는 틀 (직접 코드 넣지 말 것)
+    Scenes/
+  _Sandbox/                 개인 실험. Editor 전용 asmdef라 빌드에서 빠짐. 린트는 경고만
+  ThirdParty/               외부 에셋(에셋 스토어 등). 수정 금지 (훅이 차단)
+  Settings/                 URP 파이프라인·렌더러 에셋
+```
+- 새 기능: `_FeatureTemplate`을 `Features/<기능>`으로 복사하고 asmdef 파일 이름과 `name`·`rootNamespace`를 `Game.Features.<기능>`으로 바꾼다. 안 바꾸면 asmdef 이름 중복으로 컴파일 에러가 난다. 복사한 폴더의 `.meta`는 지우고 Unity가 새로 만들게 할 것(GUID 중복 방지).
+- 기능끼리 직접 참조하지 말고 `Core`의 인터페이스·이벤트를 거친다.
+- `_Project` 코드는 `_Sandbox`(Game.Sandbox)를 참조할 수 없다. asmdef 참조가 없어 컴파일이 안 되고, 훅도 막는다.
+- 네임스페이스: `Game.Core`, `Game.Features.<기능>`, `Game.Sandbox`.
 - `Library/`, `Temp/`, `Logs/`, `UserSettings/`는 자동 생성물이라 읽거나 편집하지 말 것 (훅이 차단)
 
 ## 규칙
