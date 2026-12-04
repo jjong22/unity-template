@@ -3,6 +3,7 @@
 # 템플릿의 ProjectSettings를 그대로 쓰면 모든 프로젝트가 같은 productName·productGUID를 갖는다.
 #  - productName: 창 제목, 빌드 파일 이름, Application.productName
 #  - productGUID: 프로젝트 고유 ID. 같으면 Unity 클라우드 서비스·분석·크래시 리포트에서 프로젝트가 섞일 수 있다
+#  - cloudProjectId/organizationId: 템플릿 작성자의 Unity Cloud 프로젝트 연결 → 비움
 #  - 데스크톱 빌드의 PlayerPrefs 저장 위치가 companyName/productName이라 이름이 같으면 저장 데이터가 겹친다
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -27,8 +28,13 @@ s = open(path, encoding="utf-8", newline="").read()
 s = re.sub(r"(?m)^(  productName: ).*$", lambda m: m.group(1) + name, s, count=1)
 s = re.sub(r"(?m)^(  companyName: ).*$", lambda m: m.group(1) + company, s, count=1)
 s = re.sub(r"(?m)^(  productGUID: )[0-9a-f]{32}$", lambda m: m.group(1) + guid, s, count=1)
-# applicationIdentifier 블록 안의 기본 패키지 이름들 (com.회사.제품)
-s = re.sub(r"com\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+", f"com.{idc}.{idn}", s)
+# Unity Cloud 연결 해제: 템플릿을 만든 사람의 클라우드 프로젝트·조직에 묶이지 않게 비운다
+for key in ("cloudProjectId", "organizationId", "projectName"):
+    s = re.sub(rf"(?m)^(  {key}:).*$", lambda m: m.group(1) + " ", s, count=1)
+# applicationIdentifier 블록(플랫폼별 번들 ID)만 com.회사.제품 으로 교체
+def fix_ids(m):
+    return re.sub(r"(?m)^(    \w+: ).*$", lambda x: x.group(1) + f"com.{idc}.{idn}", m.group(0))
+s = re.sub(r"(?m)^  applicationIdentifier:\n(?:    .*\n)+", fix_ids, s, count=1)
 open(path, "w", encoding="utf-8", newline="").write(s)
 PY
 echo "[init] productName=$NAME companyName=$COMPANY productGUID=$GUID"

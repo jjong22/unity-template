@@ -4,9 +4,10 @@
 
 ## 프로젝트
 - 게임: [ ] 한 줄 설명
-- Unity 버전: [ ] `ProjectSettings/ProjectVersion.txt` 참고 (임의로 업그레이드 금지)
-- 렌더 파이프라인: [ ] URP / HDRP / Built-in
-- 입력: [ ] Input System / 기존 Input Manager
+- Unity 버전: 6000.3.28f1 (Unity 6.3 LTS). 임의로 업그레이드 금지
+- 렌더 파이프라인: URP. 렌더러는 `Assets/Settings/PC_Renderer`, `Mobile_Renderer`
+- 입력: Input System 전용 (`Assets/InputSystem_Actions.inputactions`). `UnityEngine.Input` 클래스 사용 금지
+- MCP for Unity가 설치되어 있다. 연결돼 있으면 씬·프리팹·컴포넌트 조작은 `.unity` 텍스트 편집 대신 MCP 도구로 한다
 
 ## 폴더 구조
 - `Assets/_Project/Scripts/` 게임 코드 (asmdef로 Runtime / Editor / Tests 분리)
