@@ -28,22 +28,31 @@ from _common import emit, load_input, project_dir, reset_failure, stop_gate
 
 
 def changed_cs(root):
-    """git 기준으로 수정·추가된 .cs 목록(삭제 제외, 프로젝트 기준 상대경로)."""
+    """git 기준으로 수정·추가된 .cs 목록(삭제 제외, 프로젝트 기준 상대경로).
+
+    -z: NUL 구분 + 따옴표/이스케이프 없음. 기본 출력은 core.quotepath 때문에 한글 경로가
+    "\\355\\225..." 처럼 8진 이스케이프되어 csproj 경로와 비교할 수 없다.
+    """
     try:
-        out = subprocess.run(["git", "status", "--porcelain", "-uall", "--", "*.cs"], cwd=root,
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
+        out = subprocess.run(["git", "-c", "core.quotepath=false", "status", "--porcelain", "-z", "-uall",
+                              "--", "*.cs"], cwd=root, capture_output=True, timeout=10)
     except Exception:
         return []
     if out.returncode != 0:
         return []
-    files = []
-    for line in out.stdout.splitlines():
-        status, path = line[:2], line[3:]
+    entries = out.stdout.decode("utf-8", errors="replace").split("\0")
+    files, i = [], 0
+    while i < len(entries):
+        e = entries[i]
+        i += 1
+        if len(e) < 4:
+            continue
+        status, path = e[:2], e[3:]
+        if status[0] in "RC":  # -z에서 rename/copy는 '새경로\0옛경로' 순서라 옛경로를 건너뛴다
+            i += 1
         if "D" in status:
             continue
-        if " -> " in path:  # rename: 'old -> new'
-            path = path.split(" -> ", 1)[1]
-        files.append(path.strip().strip('"').replace("\\", "/"))
+        files.append(path.replace("\\", "/"))
     return files
 
 
