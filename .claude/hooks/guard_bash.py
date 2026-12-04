@@ -45,9 +45,64 @@ SEPARATORS = ("&&", "||", ";;", "|&", ";", "|", "&", "\n", "(", ")")
 REDIRECT_RE = re.compile(r"&>>|&>|>>|>&|<&|<<<|<<-|<<|<>|>\||>|<")
 
 
+def close_paren(cmd, i):
+    """cmd[i]가 `$(`의 `(`일 때, 짝이 되는 `)`의 위치. 따옴표 안의 괄호는 세지 않는다."""
+    depth, n = 0, len(cmd)
+    while i < n:
+        c = cmd[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c in "'\"":
+            j = cmd.find(c, i + 1)
+            i = n if j < 0 else j + 1
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return n
+
+
+def skip_heredoc(cmd, i, dash):
+    """`<<DELIM` 뒤의 구분자와 본문을 건너뛴 위치를 돌려준다.
+
+    본문은 명령이 아니라 데이터다. 건너뛰지 않으면 커밋 메시지 heredoc 안의
+    `git push origin main` 같은 글자가 명령으로 오인된다.
+    """
+    n = len(cmd)
+    while i < n and cmd[i] in " \t":
+        i += 1
+    j, delim = i, []
+    while j < n and cmd[j] not in " \t\n;|&":
+        if cmd[j] in "'\"":
+            k = cmd.find(cmd[j], j + 1)
+            k = n if k < 0 else k
+            delim.append(cmd[j + 1:k])
+            j = k + 1
+        else:
+            delim.append(cmd[j])
+            j += 1
+    name = "".join(delim)
+    if not name:
+        return j
+    nl = cmd.find("\n", j)
+    if nl < 0:
+        return n
+    for line in cmd[nl + 1:].split("\n"):
+        nl += 1 + len(line)
+        if (line.strip() if dash else line) == name:
+            break
+    return min(nl, n)  # 줄바꿈 자체는 남겨 둬야 다음 명령이 따로 분리된다
+
+
 def tokenize(cmd):
     """명령 문자열 → [(토큰 리스트, stdout이 화면 대신 파일/파이프로 가는가), ...]"""
     segs, cur = [[]], None
+    nested = []  # 큰따옴표 안의 명령 치환 `"$(...)"`, "`...`" → 따로 재귀 검사한다
     quiet = set()  # stdout이 리다이렉트/파이프된 명령의 인덱스
     drop_next = False  # 리다이렉션 대상 단어를 버릴 차례인가
     i, n = 0, len(cmd)
@@ -79,14 +134,35 @@ def tokenize(cmd):
             cur = (cur or "") + cmd[i + 1:j]
             i = j + 1
         elif c == '"':
+            # 큰따옴표 안에서도 $(...) 와 `...` 는 실제로 실행된다.
+            # 예: printf '%s' "$(git push origin main)" → 안쪽 git push도 검사해야 한다.
+            # (작은따옴표 안은 치환되지 않으므로 위 분기에서 글자로만 다룬다)
             buf, i = [], i + 1
             while i < n and cmd[i] != '"':
                 if cmd[i] == "\\" and i + 1 < n and cmd[i + 1] in '"\\$`':
                     i += 1
-                buf.append(cmd[i])
-                i += 1
+                    buf.append(cmd[i])
+                    i += 1
+                elif cmd.startswith("$(", i):
+                    j = close_paren(cmd, i + 1)
+                    nested.append(cmd[i + 2:j])
+                    i = j + 1
+                elif cmd[i] == "`":
+                    j = cmd.find("`", i + 1)
+                    j = n if j < 0 else j
+                    nested.append(cmd[i + 1:j])
+                    i = j + 1
+                else:
+                    buf.append(cmd[i])
+                    i += 1
             cur = (cur or "") + "".join(buf)
             i += 1
+        elif c == "`":  # 따옴표 밖의 백틱 치환
+            j = cmd.find("`", i + 1)
+            j = n if j < 0 else j
+            nested.append(cmd[i + 1:j])
+            end_word()
+            i = j + 1
         elif (c in "<>" or cmd.startswith("&>", i)) and (m := REDIRECT_RE.match(cmd, i)):
             fd = None
             if cur is not None and cur.isdigit():  # `2>`의 2는 fd 번호
@@ -94,6 +170,9 @@ def tokenize(cmd):
             end_word()
             if m.group(0) in (">", ">>", ">|", "&>", "&>>") and fd in (None, "1"):
                 quiet.add(len(segs) - 1)
+            if m.group(0) in ("<<", "<<-"):  # heredoc 본문은 데이터이므로 통째로 건너뛴다
+                i = skip_heredoc(cmd, m.end(), m.group(0) == "<<-")
+                continue
             i = m.end()
             # `>&1`, `>&-` 처럼 붙어 있는 대상도 다음 단어로 읽혀 버려진다
             drop_next = True
@@ -113,7 +192,10 @@ def tokenize(cmd):
                 cur = (cur or "") + c
                 i += 1
     end_word()
-    return [(s, idx in quiet) for idx, s in enumerate(segs) if s]
+    out = [(s, idx in quiet) for idx, s in enumerate(segs) if s]
+    for inner in nested:
+        out.extend(tokenize(inner))
+    return out
 
 
 def segments(cmd):
