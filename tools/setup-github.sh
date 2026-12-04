@@ -17,7 +17,7 @@ gh api -X PATCH "repos/$REPO" -f default_branch=develop \
   -F delete_branch_on_merge=true -F allow_auto_merge=true >/dev/null
 echo "[github] 기본 브랜치 = develop, 머지 후 브랜치 자동 삭제"
 
-# 3) ruleset: main·develop 모두 PR로만 병합, force push·삭제 금지, meta-check 통과 필수
+# 3) ruleset: main·develop 모두 PR로만 병합, force push·삭제 금지, meta-check·hook-tests 통과 필수
 #    작업은 develop에서 feature/* 브랜치를 따서 하고 PR로 develop에 병합, 릴리스 때 develop → main PR.
 #    승인 수 0: 혼자 개발할 때 자기 PR은 스스로 approve할 수 없어서 1 이상이면 영원히 못 머지한다.
 gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null <<'JSON'
@@ -37,7 +37,7 @@ gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null <<'JSON'
         "required_review_thread_resolution": false } },
     { "type": "required_status_checks", "parameters": {
         "strict_required_status_checks_policy": false,
-        "required_status_checks": [ { "context": "meta-check" } ] } }
+        "required_status_checks": [ { "context": "meta-check" }, { "context": "hook-tests" } ] } }
   ]
 }
 JSON
