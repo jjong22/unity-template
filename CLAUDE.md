@@ -27,6 +27,12 @@ Assets/
 - 네임스페이스: `Game.Core`, `Game.Features.<기능>`, `Game.Sandbox`.
 - `Library/`, `Temp/`, `Logs/`, `UserSettings/`는 자동 생성물이라 읽거나 편집하지 말 것 (훅이 차단)
 
+## 문서
+- 기능을 구현·수정하기 전에 `docs/features/<기능>.md`를 먼저 읽는다. 없으면 `docs/features/_Template.md`로 만들자고 사용자에게 제안한다.
+- 구현이 스펙과 달라지면 같은 PR에서 스펙도 고친다. 규칙은 `docs/README.md`.
+- 밸런스 수치는 코드에 하드코딩하지 않고 CSV 또는 ScriptableObject(`Features/<기능>/Data/`)에 둔다.
+- 아트 원본·장문 기획서는 저장소 밖에 있다. 스펙의 링크로만 참조한다.
+
 ## 규칙
 - C# 네이밍은 `.editorconfig`를 따른다: 타입·메서드·프로퍼티 PascalCase, private 필드 `_camelCase`, 인터페이스 `I` 접두사.
 - 인스펙터 노출은 `public` 필드 대신 `[SerializeField] private`.

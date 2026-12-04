@@ -7,6 +7,7 @@
 | 파일 | 역할 |
 |---|---|
 | `Assets/`, `Packages/`, `ProjectSettings/` | URP Universal 3D 빈 프로젝트 (SampleScene, PC/Mobile 렌더러, Input System) + 폴더 구조 |
+| `docs/` | 기능별 짧은 스펙(`docs/features/<기능>.md`)과 문서 규칙 |
 | `.gitignore` | `Library/`, `Temp/` 같은 자동 생성물과 IDE 파일 제외 |
 | `.gitattributes` | 텍스트는 LF 고정, Unity YAML은 Smart Merge, 바이너리는 Git LFS |
 | `.editorconfig` | C# 네이밍 규칙(IDE1006). private 필드 `_camelCase` |
@@ -81,6 +82,17 @@ Assets/
 **Claude Code 훅 연동**: `ThirdParty/`는 편집 차단·린트 제외, `_Sandbox/`는 린트 위반을 경고만, `_Project/` 코드에 `Game.Sandbox` 참조가 생기면 차단.
 
 빈 폴더는 git이 추적하지 않아서 `.gitkeep`을 넣어 두었다. Unity는 `.`으로 시작하는 파일을 무시한다.
+
+## 문서와 데이터
+기능 폴더와 1:1인 짧은 스펙만 저장소에 둔다. 자세한 규칙은 [docs/README.md](docs/README.md).
+
+| 저장소 안 | 저장소 밖 (링크만) |
+|---|---|
+| `docs/features/<기능>.md` (1~2쪽 스펙) | 장문 기획서 |
+| 밸런스 결과 CSV, ScriptableObject | 작업용 스프레드시트 |
+| 게임에 쓰는 익스포트 결과(`.png`, `.fbx`) | 아트 원본(`.psd`, `.blend`) |
+
+새 기능은 `Features/_FeatureTemplate` 복제와 `docs/features/_Template.md` 복사를 한 PR에서 같이 한다. Claude Code는 구현 전에 해당 스펙을 읽는다(CLAUDE.md 규칙).
 
 ## 브랜치 전략
 
