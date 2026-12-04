@@ -14,7 +14,6 @@
 import fnmatch
 import os
 import re
-import shlex
 import subprocess
 
 from _common import MAX_DOC_LINES, abs_path, fail, is_big_doc, load_input
@@ -25,7 +24,6 @@ FORBIDDEN_BASES = {"main", "master"}  # 여기서 작업 브랜치를 만들면 
 # 작업 브랜치 이름 규칙(fnmatch 패턴). 빈 리스트로 두면 보호 브랜치가 아닌 모든 이름 허용.
 WORK_BRANCH_PATTERNS = ["feature/*", "fix/*"]
 
-SPLIT_RE = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
 PREFIX_SKIP = {"sudo", "command", "env", "time", "nohup", "exec"}
 DATA = {}
 VIRTUAL_BRANCH = {}  # `git switch -c x && git commit` 처럼 한 명령 안에서 브랜치가 바뀌는 경우 추적
@@ -35,19 +33,178 @@ def deny(key, msg):
     fail(DATA, key, msg)
 
 
-def segments(cmd):
-    for seg in SPLIT_RE.split(cmd):
-        seg = seg.strip().lstrip("({").strip()
-        if not seg:
+# ---------- 셸 명령 토크나이저 ----------
+# 정규식으로 `&&`, `|`만 잘라서 shlex.split 하면 `2>&1`, `>/dev/null` 같은 리다이렉션이 인자로 남는다.
+# (실제 버그: `git push -u origin feature/x 2>&1 | tail -2` 에서 `2>&1`을 브랜치 이름으로 판정)
+# 그래서 bash 문법 중 필요한 만큼만 직접 구현한다:
+#   - 따옴표('...', "...")와 백슬래시: 안쪽의 | ; & > 는 연산자가 아니라 글자
+#   - 명령 구분자: && || ; | & 줄바꿈 ( ) → 여기서 명령(segment)을 나눈다
+#   - 리다이렉션: [fd]> >> < >& <& &> &>> <<< << <> >| → 연산자와 그 대상(파일/fd)을 버린다
+#   - 주석: 단어 시작의 # 부터 줄 끝까지
+SEPARATORS = ("&&", "||", ";;", "|&", ";", "|", "&", "\n", "(", ")")
+REDIRECT_RE = re.compile(r"&>>|&>|>>|>&|<&|<<<|<<-|<<|<>|>\||>|<")
+
+
+def close_paren(cmd, i):
+    """cmd[i]가 `$(`의 `(`일 때, 짝이 되는 `)`의 위치. 따옴표 안의 괄호는 세지 않는다."""
+    depth, n = 0, len(cmd)
+    while i < n:
+        c = cmd[i]
+        if c == "\\":
+            i += 2
             continue
-        try:
-            toks = shlex.split(seg, posix=True)
-        except ValueError:
-            toks = seg.split()
+        if c in "'\"":
+            j = cmd.find(c, i + 1)
+            i = n if j < 0 else j + 1
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return n
+
+
+def skip_heredoc(cmd, i, dash):
+    """`<<DELIM` 뒤의 구분자와 본문을 건너뛴 위치를 돌려준다.
+
+    본문은 명령이 아니라 데이터다. 건너뛰지 않으면 커밋 메시지 heredoc 안의
+    `git push origin main` 같은 글자가 명령으로 오인된다.
+    """
+    n = len(cmd)
+    while i < n and cmd[i] in " \t":
+        i += 1
+    j, delim = i, []
+    while j < n and cmd[j] not in " \t\n;|&":
+        if cmd[j] in "'\"":
+            k = cmd.find(cmd[j], j + 1)
+            k = n if k < 0 else k
+            delim.append(cmd[j + 1:k])
+            j = k + 1
+        else:
+            delim.append(cmd[j])
+            j += 1
+    name = "".join(delim)
+    if not name:
+        return j
+    nl = cmd.find("\n", j)
+    if nl < 0:
+        return n
+    for line in cmd[nl + 1:].split("\n"):
+        nl += 1 + len(line)
+        if (line.strip() if dash else line) == name:
+            break
+    return min(nl, n)  # 줄바꿈 자체는 남겨 둬야 다음 명령이 따로 분리된다
+
+
+def tokenize(cmd):
+    """명령 문자열 → [(토큰 리스트, stdout이 화면 대신 파일/파이프로 가는가), ...]"""
+    segs, cur = [[]], None
+    nested = []  # 큰따옴표 안의 명령 치환 `"$(...)"`, "`...`" → 따로 재귀 검사한다
+    quiet = set()  # stdout이 리다이렉트/파이프된 명령의 인덱스
+    drop_next = False  # 리다이렉션 대상 단어를 버릴 차례인가
+    i, n = 0, len(cmd)
+
+    def end_word():
+        nonlocal cur, drop_next
+        if cur is not None:
+            if drop_next:
+                drop_next = False
+            else:
+                segs[-1].append(cur)
+            cur = None
+
+    while i < n:
+        c = cmd[i]
+        if c in " \t":
+            end_word()
+            i += 1
+        elif c == "#" and cur is None:
+            while i < n and cmd[i] != "\n":
+                i += 1
+        elif c == "\\":
+            if i + 1 < n and cmd[i + 1] != "\n":
+                cur = (cur or "") + cmd[i + 1]
+            i += 2
+        elif c == "'":
+            j = cmd.find("'", i + 1)
+            j = n if j < 0 else j
+            cur = (cur or "") + cmd[i + 1:j]
+            i = j + 1
+        elif c == '"':
+            # 큰따옴표 안에서도 $(...) 와 `...` 는 실제로 실행된다.
+            # 예: printf '%s' "$(git push origin main)" → 안쪽 git push도 검사해야 한다.
+            # (작은따옴표 안은 치환되지 않으므로 위 분기에서 글자로만 다룬다)
+            buf, i = [], i + 1
+            while i < n and cmd[i] != '"':
+                if cmd[i] == "\\" and i + 1 < n and cmd[i + 1] in '"\\$`':
+                    i += 1
+                    buf.append(cmd[i])
+                    i += 1
+                elif cmd.startswith("$(", i):
+                    j = close_paren(cmd, i + 1)
+                    nested.append(cmd[i + 2:j])
+                    i = j + 1
+                elif cmd[i] == "`":
+                    j = cmd.find("`", i + 1)
+                    j = n if j < 0 else j
+                    nested.append(cmd[i + 1:j])
+                    i = j + 1
+                else:
+                    buf.append(cmd[i])
+                    i += 1
+            cur = (cur or "") + "".join(buf)
+            i += 1
+        elif c == "`":  # 따옴표 밖의 백틱 치환
+            j = cmd.find("`", i + 1)
+            j = n if j < 0 else j
+            nested.append(cmd[i + 1:j])
+            end_word()
+            i = j + 1
+        elif (c in "<>" or cmd.startswith("&>", i)) and (m := REDIRECT_RE.match(cmd, i)):
+            fd = None
+            if cur is not None and cur.isdigit():  # `2>`의 2는 fd 번호
+                fd, cur = cur, None
+            end_word()
+            if m.group(0) in (">", ">>", ">|", "&>", "&>>") and fd in (None, "1"):
+                quiet.add(len(segs) - 1)
+            if m.group(0) in ("<<", "<<-"):  # heredoc 본문은 데이터이므로 통째로 건너뛴다
+                i = skip_heredoc(cmd, m.end(), m.group(0) == "<<-")
+                continue
+            i = m.end()
+            # `>&1`, `>&-` 처럼 붙어 있는 대상도 다음 단어로 읽혀 버려진다
+            drop_next = True
+        else:
+            op = next((o for o in SEPARATORS if cmd.startswith(o, i)), None)
+            if op:
+                if op == "(" and cur and cur.endswith("$"):  # $( ... ) 명령 치환
+                    cur = cur[:-1] or None
+                end_word()
+                drop_next = False
+                if op in ("|", "|&"):
+                    quiet.add(len(segs) - 1)
+                if segs[-1]:
+                    segs.append([])
+                i += len(op)
+            else:
+                cur = (cur or "") + c
+                i += 1
+    end_word()
+    out = [(s, idx in quiet) for idx, s in enumerate(segs) if s]
+    for inner in nested:
+        out.extend(tokenize(inner))
+    return out
+
+
+def segments(cmd):
+    for toks, quiet in tokenize(cmd):
+        # 앞쪽의 VAR=val, sudo 등 제거
         while toks and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", toks[0]) or toks[0] in PREFIX_SKIP):
             toks = toks[1:]
         if toks:
-            yield toks
+            yield toks, quiet
 
 
 def norm(p):
@@ -235,7 +392,7 @@ def main():
     cmd = (DATA.get("tool_input") or {}).get("command") or ""
     cwd = DATA.get("cwd") or os.getcwd()
 
-    for toks in segments(cmd):
+    for toks, quiet in segments(cmd):
         prog = os.path.basename(toks[0])
         if prog == "git":
             sub, args, cdir = parse_git(toks)
@@ -253,7 +410,8 @@ def main():
                 check_assets_move("git " + sub, args, cmd)
         else:
             check_assets_move(prog, toks[1:], cmd)
-            check_big_read(prog, toks[1:], cwd)
+            if not quiet:  # `cat big.md | grep x`, `cat big.md > out` 은 컨텍스트로 안 들어온다
+                check_big_read(prog, toks[1:], cwd)
 
 
 if __name__ == "__main__":

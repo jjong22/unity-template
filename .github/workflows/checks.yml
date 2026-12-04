@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  hook-tests:
+    name: hook-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: guard_bash 파싱 회귀 테스트
+        run: python3 .claude/hooks/test_guard_bash.py
+
   meta-check:
     name: meta-check   # ruleset의 required status check 이름과 같아야 함
     runs-on: ubuntu-latest
