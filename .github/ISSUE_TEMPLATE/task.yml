@@ -1,0 +1,24 @@
+name: 작업 / 기능
+description: 새 기능, 개선, 리팩터링
+labels: ["task"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 목표
+      description: 끝났을 때 무엇이 가능해지나
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 완료 조건
+      placeholder: |
+        - [ ] 플레이어가 대시를 쓸 수 있다
+        - [ ] 쿨다운 UI가 표시된다
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 참고 (설계 메모, 레퍼런스)

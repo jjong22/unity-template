@@ -1,0 +1,111 @@
+# =====================================================================
+# 1) 기본: 텍스트 파일은 저장소에 LF로 저장 (Windows/macOS 혼용 시 diff 폭발 방지)
+# =====================================================================
+* text=auto
+
+*.cs      text eol=lf diff=csharp
+*.shader  text eol=lf
+*.hlsl    text eol=lf
+*.cginc   text eol=lf
+*.compute text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.py      text eol=lf
+*.sh      text eol=lf
+*.asmdef  text eol=lf
+*.asmref  text eol=lf
+*.uxml    text eol=lf
+*.uss     text eol=lf
+*.inputactions text eol=lf
+
+# =====================================================================
+# 2) Unity YAML 에셋: Smart Merge(UnityYAMLMerge) 드라이버로 병합
+#    드라이버는 각자 PC의 git config에 등록해야 동작한다 → tools/setup.sh
+#    (등록 안 된 PC에서는 git이 일반 텍스트 병합으로 대체한다)
+# =====================================================================
+*.unity               text eol=lf merge=unityyamlmerge
+*.prefab              text eol=lf merge=unityyamlmerge
+*.asset               text eol=lf merge=unityyamlmerge
+*.mat                 text eol=lf merge=unityyamlmerge
+*.anim                text eol=lf merge=unityyamlmerge
+*.controller          text eol=lf merge=unityyamlmerge
+*.overrideController  text eol=lf merge=unityyamlmerge
+*.physicMaterial      text eol=lf merge=unityyamlmerge
+*.physicsMaterial     text eol=lf merge=unityyamlmerge
+*.physicsMaterial2D   text eol=lf merge=unityyamlmerge
+*.playable            text eol=lf merge=unityyamlmerge
+*.mask                text eol=lf merge=unityyamlmerge
+*.brush               text eol=lf merge=unityyamlmerge
+*.flare               text eol=lf merge=unityyamlmerge
+*.fontsettings        text eol=lf merge=unityyamlmerge
+*.guiskin             text eol=lf merge=unityyamlmerge
+*.giparams            text eol=lf merge=unityyamlmerge
+*.renderTexture       text eol=lf merge=unityyamlmerge
+*.spriteatlas         text eol=lf merge=unityyamlmerge
+*.spriteatlasv2       text eol=lf merge=unityyamlmerge
+*.terrainlayer        text eol=lf merge=unityyamlmerge
+*.mixer               text eol=lf merge=unityyamlmerge
+*.shadervariants      text eol=lf merge=unityyamlmerge
+*.preset              text eol=lf merge=unityyamlmerge
+*.lighting            text eol=lf merge=unityyamlmerge
+*.signal              text eol=lf merge=unityyamlmerge
+*.meta                text eol=lf merge=unityyamlmerge
+
+# =====================================================================
+# 3) 바이너리: Git LFS로 저장 (저장소에는 포인터만 들어감)
+# =====================================================================
+# 이미지
+*.png  filter=lfs diff=lfs merge=lfs -text
+*.jpg  filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.gif  filter=lfs diff=lfs merge=lfs -text
+*.psd  filter=lfs diff=lfs merge=lfs -text
+*.psb  filter=lfs diff=lfs merge=lfs -text
+*.tga  filter=lfs diff=lfs merge=lfs -text
+*.tif  filter=lfs diff=lfs merge=lfs -text
+*.tiff filter=lfs diff=lfs merge=lfs -text
+*.bmp  filter=lfs diff=lfs merge=lfs -text
+*.exr  filter=lfs diff=lfs merge=lfs -text
+*.hdr  filter=lfs diff=lfs merge=lfs -text
+*.ai   filter=lfs diff=lfs merge=lfs -text
+*.kra  filter=lfs diff=lfs merge=lfs -text
+*.aseprite filter=lfs diff=lfs merge=lfs -text
+# 오디오
+*.wav  filter=lfs diff=lfs merge=lfs -text
+*.mp3  filter=lfs diff=lfs merge=lfs -text
+*.ogg  filter=lfs diff=lfs merge=lfs -text
+*.aif  filter=lfs diff=lfs merge=lfs -text
+*.aiff filter=lfs diff=lfs merge=lfs -text
+*.flac filter=lfs diff=lfs merge=lfs -text
+*.bank filter=lfs diff=lfs merge=lfs -text
+# 비디오
+*.mp4  filter=lfs diff=lfs merge=lfs -text
+*.mov  filter=lfs diff=lfs merge=lfs -text
+*.webm filter=lfs diff=lfs merge=lfs -text
+# 3D
+*.fbx   filter=lfs diff=lfs merge=lfs -text
+*.obj   filter=lfs diff=lfs merge=lfs -text
+*.blend filter=lfs diff=lfs merge=lfs -text
+*.max   filter=lfs diff=lfs merge=lfs -text
+*.ma    filter=lfs diff=lfs merge=lfs -text
+*.mb    filter=lfs diff=lfs merge=lfs -text
+*.3ds   filter=lfs diff=lfs merge=lfs -text
+*.dae   filter=lfs diff=lfs merge=lfs -text
+*.glb   filter=lfs diff=lfs merge=lfs -text
+*.spm   filter=lfs diff=lfs merge=lfs -text
+# 폰트
+*.ttf filter=lfs diff=lfs merge=lfs -text
+*.otf filter=lfs diff=lfs merge=lfs -text
+# 네이티브 플러그인 / 압축
+*.dll   filter=lfs diff=lfs merge=lfs -text
+*.so    filter=lfs diff=lfs merge=lfs -text
+*.a     filter=lfs diff=lfs merge=lfs -text
+*.dylib filter=lfs diff=lfs merge=lfs -text
+*.aar   filter=lfs diff=lfs merge=lfs -text
+*.jar   filter=lfs diff=lfs merge=lfs -text
+*.zip   filter=lfs diff=lfs merge=lfs -text
+*.7z    filter=lfs diff=lfs merge=lfs -text
+# Unity 바이너리 데이터 (Force Text로도 텍스트가 안 되는 것들)
+LightingData.asset filter=lfs diff=lfs merge=lfs -text
+*.cubemap filter=lfs diff=lfs merge=lfs -text
+*.unitypackage filter=lfs diff=lfs merge=lfs -text

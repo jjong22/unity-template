@@ -1,0 +1,87 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# 네이밍 위반(IDE1006)을 warning으로 올려야 dotnet format이 위반으로 보고한다.
+dotnet_diagnostic.IDE1006.severity = warning
+
+# ---------- 대상(symbols) ----------
+dotnet_naming_symbols.types.applicable_kinds = class, struct, enum, delegate
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.members.applicable_kinds = method, property, event, local_function
+dotnet_naming_symbols.public_fields.applicable_kinds = field
+dotnet_naming_symbols.public_fields.applicable_accessibilities = public, internal, protected, protected_internal
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, private_protected
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_symbols.locals_params.applicable_kinds = parameter, local
+dotnet_naming_symbols.type_params.applicable_kinds = type_parameter
+
+# ---------- 스타일 ----------
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.i_pascal.capitalization = pascal_case
+dotnet_naming_style.i_pascal.required_prefix = I
+dotnet_naming_style.t_pascal.capitalization = pascal_case
+dotnet_naming_style.t_pascal.required_prefix = T
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.required_prefix = _
+
+# ---------- 규칙: 먼저 매칭된 규칙이 아니라 '더 구체적인' 규칙이 이긴다(const가 private보다 구체적) ----------
+dotnet_naming_rule.constants_pascal.symbols = constants
+dotnet_naming_rule.constants_pascal.style = pascal
+dotnet_naming_rule.constants_pascal.severity = warning
+
+dotnet_naming_rule.types_pascal.symbols = types
+dotnet_naming_rule.types_pascal.style = pascal
+dotnet_naming_rule.types_pascal.severity = warning
+
+dotnet_naming_rule.interfaces_i.symbols = interfaces
+dotnet_naming_rule.interfaces_i.style = i_pascal
+dotnet_naming_rule.interfaces_i.severity = warning
+
+dotnet_naming_rule.members_pascal.symbols = members
+dotnet_naming_rule.members_pascal.style = pascal
+dotnet_naming_rule.members_pascal.severity = warning
+
+# public 필드: PascalCase  (예: public int MaxHp;)
+dotnet_naming_rule.public_fields_pascal.symbols = public_fields
+dotnet_naming_rule.public_fields_pascal.style = pascal
+dotnet_naming_rule.public_fields_pascal.severity = warning
+
+# private 필드([SerializeField] 포함): _camelCase  (예: [SerializeField] private float _moveSpeed;)
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel
+dotnet_naming_rule.private_fields_underscore.severity = warning
+
+dotnet_naming_rule.locals_camel.symbols = locals_params
+dotnet_naming_rule.locals_camel.style = camel
+dotnet_naming_rule.locals_camel.severity = warning
+
+dotnet_naming_rule.type_params_t.symbols = type_params
+dotnet_naming_rule.type_params_t.style = t_pascal
+dotnet_naming_rule.type_params_t.severity = warning
+
+# ---------- 기타 스타일 ----------
+csharp_style_var_for_built_in_types = false:suggestion
+csharp_prefer_braces = true:warning
+dotnet_style_qualification_for_field = false:suggestion
+
+# Unity의 메시지 메서드(Update, Awake 등)는 private이고 참조가 없어 '사용되지 않음'으로 오탐된다.
+dotnet_diagnostic.IDE0051.severity = none
+dotnet_diagnostic.IDE0044.severity = none   # [SerializeField] private 필드를 readonly로 바꾸라는 오탐
+
+# 서드파티/자동 생성 코드는 검사하지 않는다
+[Assets/Plugins/**.cs]
+generated_code = true
+[Packages/**.cs]
+generated_code = true

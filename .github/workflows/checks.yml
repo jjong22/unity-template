@@ -1,0 +1,26 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  meta-check:
+    name: meta-check   # ruleset의 required status check 이름과 같아야 함
+    runs-on: ubuntu-latest
+    steps:
+      # lfs: false → LFS 파일을 받지 않아 무료 대역폭(월 10GiB)을 아낀다. .meta 검사엔 파일명만 필요.
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: .meta 짝 검사
+        run: python3 tools/check_meta_ci.py
+      - name: LFS 대상인데 일반 blob으로 커밋된 파일 검사
+        # .gitattributes를 무시하고(LFS 미설치 PC 등) 바이너리를 그냥 커밋하면 여기서 걸린다.
+        run: |
+          git lfs install --local
+          git lfs fsck --pointers HEAD
