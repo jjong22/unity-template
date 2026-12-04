@@ -24,13 +24,28 @@
 GitHub에서 **Use this template → Create a new repository**. 템플릿에서는 파일과 브랜치만 복사되고 커밋 기록과 저장소 설정은 따라오지 않는다. 그래서 2번의 스크립트를 저장소마다 실행해야 한다.
 
 ### 2. 클론 후 설정 (Git Bash)
+순서가 중요하다. `setup-github.sh`가 develop을 만들고 main·develop을 보호하므로, 그 뒤의 변경은 모두 feature 브랜치 → PR로 들어가야 한다.
+
 ```bash
+# 1) 클론 + PC 설정
 git clone https://github.com/<owner>/<repo>.git && cd <repo>
 bash tools/setup.sh                          # PC마다 1회: LFS, Smart Merge
-bash tools/init-project.sh "My Game" "Me"    # 저장소마다 1회: 프로젝트 이름·GUID
-bash tools/setup-github.sh <owner>/<repo>    # 저장소마다 1회: develop, ruleset (gh auth login 필요)
+
+# 2) 저장소 설정 (gh auth login 필요): develop 생성, 기본 브랜치=develop, ruleset
+bash tools/setup-github.sh <owner>/<repo>
+
+# 3) develop에서 작업 브랜치를 따서 프로젝트 이름·GUID 초기화
+git fetch origin
+git switch -c feature/init origin/develop
+bash tools/init-project.sh "My Game" "Me"
+
+# 4) 커밋 → push → develop 대상 PR
+git add ProjectSettings/ProjectSettings.asset
+git commit -m "chore: init project identity"
+git push -u origin feature/init
+gh pr create --base develop --fill            # 또는 GitHub 웹에서 develop 대상으로 PR 생성
 ```
-`init-project.sh`가 바꾼 `ProjectSettings.asset`은 `feature/init` 브랜치에서 커밋하고 PR로 develop에 병합한다.
+CI `meta-check`가 통과하면 PR을 머지하고, 로컬도 develop으로 옮긴다: `git switch develop && git pull`.
 
 ### 3. Unity Hub에서 열기
 Hub → **Add → Add project from disk** → 클론한 폴더. 처음 열 때 `Library/`를 새로 만드느라 몇 분 걸린다. 버전이 다른 에디터로 열면 업그레이드 확인 창이 뜨니, 팀원 모두 **6000.3.28f1**을 설치해 둘 것.
