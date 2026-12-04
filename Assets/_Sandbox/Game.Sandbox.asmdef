@@ -1,0 +1,19 @@
+{
+    "name": "Game.Sandbox",
+    "rootNamespace": "Game.Sandbox",
+    "references": [
+        "Game.Core",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

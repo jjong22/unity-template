@@ -5,6 +5,7 @@ Write/Edit:
   - Library/, Temp/, obj/, Logs/ : Unity가 생성하는 캐시. 고쳐도 덮어써지고 프로젝트를 깨뜨릴 수 있음 → 차단
   - *.unity, *.prefab            : YAML이지만 fileID/GUID로 얽혀 있어 텍스트 편집은 깨지기 쉬움 → 차단
   - *.meta                       : GUID를 손으로 만들면 충돌/참조 끊김 → 차단 (Unity가 생성하게 둔다)
+  - Assets/ThirdParty/           : 외부 에셋(에셋 스토어 등). 업데이트하면 덮어써진다 → 차단
   - ProjectSettings/             : 팀 전체에 영향 → 막지는 않고 사용자에게 확인(ask)
 """
 import os
@@ -42,6 +43,9 @@ def main():
     if top in GENERATED_DIRS:
         fail(data, "files:generated", f"[hook] {rel}: {top}/ 는 Unity가 자동 생성하는 폴더다. 수정 금지. "
               "원본(Assets/, Packages/, ProjectSettings/)을 고칠 것.")
+    if rel.startswith("Assets/ThirdParty/"):
+        fail(data, "files:thirdparty", f"[hook] {rel}: Assets/ThirdParty/ 는 외부 에셋이다. 수정 금지(업데이트하면 덮어써진다).\n"
+              "→ 동작을 바꾸려면 _Project 쪽에 래퍼·확장 코드를 만들 것.")
     if ext in NO_TEXT_EDIT_EXTS:
         fail(data, "files:scene", f"[hook] {rel}: 씬/프리팹을 텍스트로 직접 편집하지 말 것(fileID·GUID 참조가 깨지기 쉽다).\n"
               "→ 필요한 변경을 사용자에게 Unity 에디터 작업으로 안내하거나, Editor 스크립트(C#)로 자동화할 것.")

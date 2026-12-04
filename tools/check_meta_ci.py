@@ -34,9 +34,13 @@ def main() -> int:
     files = {p for p in tracked if p.suffix != ".meta" and not ignored(p)}
     metas = {p for p in tracked if p.suffix == ".meta" and not ignored(p.with_suffix(""))}
 
+    # 폴더는 git이 추적하는 모든 파일 기준으로 모은다. 빈 폴더를 유지하는 .gitkeep(Unity는 무시)만
+    # 들어 있는 폴더도 Unity는 폴더 .meta를 만들기 때문이다. 단 무시되는 폴더(~, .) 안쪽은 제외.
     dirs = set()
-    for f in files:
+    for f in tracked:
         for parent in f.parents:
+            if ignored(parent):
+                break
             if parent == PurePosixPath(ROOT) or parent == PurePosixPath("."):
                 break
             dirs.add(parent)

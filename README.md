@@ -1,11 +1,12 @@
 # Unity Project Template
 
-새 Unity 프로젝트용 GitHub 템플릿. Git LFS, Smart Merge, `.meta` 검사 CI, 브랜치 보호, Claude Code 훅이 미리 들어 있다.
+클론해서 Unity Hub로 바로 여는 GitHub 템플릿. **Unity 6.3 LTS (6000.3.28f1) + URP (Universal 3D)** 빈 프로젝트에 Git LFS, Smart Merge, `.meta` 검사 CI, 브랜치 보호, Claude Code 훅, MCP for Unity가 미리 들어 있다.
 
 ## 들어 있는 것
 
 | 파일 | 역할 |
 |---|---|
+| `Assets/`, `Packages/`, `ProjectSettings/` | URP Universal 3D 빈 프로젝트 (SampleScene, PC/Mobile 렌더러, Input System) + 폴더 구조 |
 | `.gitignore` | `Library/`, `Temp/` 같은 자동 생성물과 IDE 파일 제외 |
 | `.gitattributes` | 텍스트는 LF 고정, Unity YAML은 Smart Merge, 바이너리는 Git LFS |
 | `.editorconfig` | C# 네이밍 규칙(IDE1006). private 필드 `_camelCase` |
@@ -14,30 +15,72 @@
 | `.claude/` | Claude Code 훅: main·develop 직접 커밋/push 차단, `.meta`/씬 편집 차단, 컴파일 검사, 3번 막히면 사용자에게 질문 |
 | `CLAUDE.md` | Claude에게 주는 프로젝트 규칙 (프로젝트마다 `[ ]` 채우기) |
 | `tools/setup.sh` | PC별 1회: LFS 설치, UnityYAMLMerge 등록 |
+| `tools/init-project.sh` | 저장소별 1회: productName·productGUID·번들 ID 교체, Unity Cloud 연결 해제 |
 | `tools/setup-github.sh` | 저장소별 1회: develop 생성, 기본 브랜치, ruleset |
 
 ## 새 프로젝트 시작 순서
 
 ### 1. 저장소 만들기
-GitHub에서 **Use this template → Create a new repository**. 템플릿에서는 파일과 브랜치만 복사되고 커밋 기록과 저장소 설정은 따라오지 않는다. 그래서 3번을 저장소마다 해야 한다.
+GitHub에서 **Use this template → Create a new repository**. 템플릿에서는 파일과 브랜치만 복사되고 커밋 기록과 저장소 설정은 따라오지 않는다. 그래서 2번의 스크립트를 저장소마다 실행해야 한다.
 
-### 2. Unity 프로젝트를 저장소 루트에 넣기
-Unity Hub는 비어 있지 않은 폴더에 프로젝트를 만들지 못한다. 그래서:
-1. Hub에서 임시 위치에 새 프로젝트 생성
-2. `Assets/`, `Packages/`, `ProjectSettings/` 세 폴더만 클론한 저장소 루트로 복사
-3. Hub에서 저장소 폴더를 **Add project from disk**로 연다
+### 2. 클론 후 설정 (Git Bash)
+순서가 중요하다. `setup-github.sh`가 develop을 만들고 main·develop을 보호하므로, 그 뒤의 변경은 모두 feature 브랜치 → PR로 들어가야 한다.
 
-### 3. 설정 스크립트 (Git Bash)
 ```bash
-bash tools/setup.sh                       # PC마다 1회
-bash tools/setup-github.sh <owner>/<repo> # 저장소마다 1회 (gh auth login 필요)
+# 1) 클론 + PC 설정
+git clone https://github.com/<owner>/<repo>.git && cd <repo>
+bash tools/setup.sh                          # PC마다 1회: LFS, Smart Merge
+
+# 2) 저장소 설정 (gh auth login 필요): develop 생성, 기본 브랜치=develop, ruleset
+bash tools/setup-github.sh <owner>/<repo>
+
+# 3) develop에서 작업 브랜치를 따서 프로젝트 이름·GUID 초기화
+git fetch origin
+git switch -c feature/init origin/develop
+bash tools/init-project.sh "My Game" "Me"
+
+# 4) 커밋 → push → develop 대상 PR
+git add ProjectSettings/ProjectSettings.asset
+git commit -m "chore: init project identity"
+git push -u origin feature/init
+gh pr create --base develop --fill            # 또는 GitHub 웹에서 develop 대상으로 PR 생성
+```
+CI `meta-check`가 통과하면 PR을 머지하고, 로컬도 develop으로 옮긴다: `git switch develop && git pull`.
+
+### 3. Unity Hub에서 열기
+Hub → **Add → Add project from disk** → 클론한 폴더. 처음 열 때 `Library/`를 새로 만드느라 몇 분 걸린다. 버전이 다른 에디터로 열면 업그레이드 확인 창이 뜨니, 팀원 모두 **6000.3.28f1**을 설치해 둘 것.
+
+### 4. 확인 체크리스트
+- [x] Version Control = Visible Meta Files, Asset Serialization = Force Text: 템플릿의 `ProjectSettings`에 이미 들어 있다. 누가 바꾸면 PR diff에 `EditorSettings.asset`이 보이니 리뷰 때 확인
+- [ ] **Edit > Preferences > External Tools**에서 IDE 선택 후 **Regenerate project files**: Claude 훅의 `dotnet build`/`dotnet format`이 이 `.csproj`를 쓴다
+- [ ] 이미지·모델을 처음 추가한 PR에서 `git lfs ls-files`로 LFS에 들어갔는지 확인
+
+## 폴더 구조
+
+```
+Assets/
+  _Project/
+    Core/                       Game.Core.asmdef: 기능끼리 공유하는 코드
+    Features/
+      _FeatureTemplate/         새 기능용 틀: Scripts/(asmdef), Prefabs/, Art/
+      <기능>/                   틀을 복사해서 만든다 (예: Player, Inventory)
+    Scenes/
+  _Sandbox/                     개인 실험 (Editor 전용 asmdef → 빌드 제외)
+  ThirdParty/                   외부 에셋 (에셋 스토어, GitHub 패키지 등)
+  Settings/                     URP 설정
 ```
 
-### 4. Unity Editor 체크리스트 (git으로 강제할 수 없는 것)
-- [ ] **Edit > Project Settings > Editor > Version Control > Mode = Visible Meta Files**
-- [ ] **Edit > Project Settings > Editor > Asset Serialization > Mode = Force Text**: 씬·프리팹이 YAML이 되어야 diff와 Smart Merge가 된다
-- [ ] **Edit > Preferences > External Tools**에서 IDE 선택 후 **Regenerate project files**: Claude 훅의 `dotnet build`/`dotnet format`이 이 `.csproj`를 쓴다
-- [ ] 위 설정 후 첫 커밋: `git add . && git commit -m "chore: init Unity project"`, 그다음 `git lfs ls-files`로 이미지·모델이 LFS에 들어갔는지 확인
+**왜 이렇게 나누나**
+- `_` 접두사 폴더는 Project 창 맨 위에 정렬되어, 에셋 스토어 패키지가 `Assets/` 루트에 폴더를 마구 만들어도 우리 것과 섞이지 않는다.
+- 기능마다 asmdef를 두면 코드를 고쳤을 때 그 어셈블리만 다시 컴파일돼 반복 속도가 빨라진다. 또 기능 사이의 의존이 asmdef `references`에 드러나서, 의존이 꼬이면 컴파일 에러로 바로 보인다.
+- `_Sandbox`는 `includePlatforms: ["Editor"]`라 빌드에 들어가지 않는다. `autoReferenced: false`라 `_Project` 코드가 참조하면 컴파일이 실패한다. 실험 코드가 본 코드에 섞이는 걸 구조로 막는 장치다.
+- 에셋 스토어 패키지는 임포트할 때 경로를 고를 수 없는 경우가 많다. 그럴 땐 임포트한 뒤 `ThirdParty/`로 옮긴다. 패키지가 하드코딩된 경로를 쓰면(드묾) 원래 위치에 둔다.
+
+**새 기능 추가**: `_FeatureTemplate` 폴더를 Unity 안에서 복제(Ctrl+D)하고 이름을 바꾼 뒤, asmdef의 파일 이름과 `name`·`rootNamespace`를 `Game.Features.<기능>`으로 바꾼다. Unity 안에서 복제해야 `.meta` GUID가 새로 만들어진다.
+
+**Claude Code 훅 연동**: `ThirdParty/`는 편집 차단·린트 제외, `_Sandbox/`는 린트 위반을 경고만, `_Project/` 코드에 `Game.Sandbox` 참조가 생기면 차단.
+
+빈 폴더는 git이 추적하지 않아서 `.gitkeep`을 넣어 두었다. Unity는 `.`으로 시작하는 파일을 무시한다.
 
 ## 브랜치 전략
 
@@ -63,6 +106,11 @@ git switch -c feature/dash
 # ...작업, 커밋...
 git push -u origin feature/dash   # 이후 GitHub에서 develop 대상으로 PR
 ```
+
+## MCP for Unity
+`Packages/manifest.json`에 [MCP for Unity](https://github.com/CoplayDev/unity-mcp)가 `#v10.3.0` 태그로 고정돼 있다. `#main`으로 두면 클론 시점마다 다른 커밋을 받을 수 있어서 태그로 고정했다. 올릴 때는 manifest의 태그를 바꾼다.
+
+Claude Code와 연결하는 설정은 PC마다 사용자 설정에 저장되어 저장소에 들어가지 않는다. 에디터에서 **Window > MCP for Unity**를 열고 Claude Code 연결 설정을 한 번 해 줄 것.
 
 ## Git LFS 용량
 GitHub Free/Pro 개인 계정은 LFS 저장 10 GiB, 대역폭 월 10 GiB가 무료다. 넘으면 결제 수단·예산 설정에 따라 그달 LFS 사용이 막힌다. 그래서 CI는 LFS 파일을 받지 않는다(`lfs: false`). 원본 소스 파일(`.psd`, `.blend`)이 크면 저장소 밖(클라우드 드라이브)에 두고 익스포트 결과만 커밋하는 것도 방법이다.
